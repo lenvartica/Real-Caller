@@ -1,0 +1,6 @@
+{
+  "name": "Real Caller",
+  "description": "Modern Android dialer app with native Telecom integration, contacts management, call history, dual-SIM support, call screening, and immersive incoming and active call screens.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
