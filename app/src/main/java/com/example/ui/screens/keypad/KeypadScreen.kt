@@ -29,10 +29,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,11 +67,12 @@ import com.example.telephony.RoleAndPermissionHelper
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.ErrorBanner
 import com.example.ui.components.RealCallerHeaderBar
-import com.example.ui.components.SimBadge
+import com.example.ui.components.SimNumberIcon
 import com.example.ui.components.SimPickerDialog
 import com.example.ui.components.WifiCallBadge
 import com.example.ui.theme.CallGreen
 import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.MonoFontFamily
 
 data class DialKeySpec(
@@ -125,7 +121,6 @@ fun KeypadScreen(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
-    var simMenuExpanded by remember { mutableStateOf(false) }
 
     val callPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -492,7 +487,7 @@ fun KeypadScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Dual-SIM Picker + Green Call Button Row
+            // Call Button Row: direct SIM 1 & SIM 2 buttons on dual-SIM phones, single Call button otherwise
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -500,76 +495,93 @@ fun KeypadScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                if (state.simAccounts.size > 1) {
-                    Box {
+                if (state.simAccounts.size >= 2) {
+                    state.simAccounts.take(2).forEachIndexed { idx, sim ->
+                        val simNumber = (sim.slotIndex + 1).coerceAtLeast(idx + 1)
+                        val buttonColor = if (idx == 0) ElectricBlue else CallGreen
+                        if (idx > 0) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                        }
                         Surface(
+                            onClick = {
+                                if (RoleAndPermissionHelper.hasPermission(context, Manifest.permission.CALL_PHONE)) {
+                                    viewModel.selectSim(sim)
+                                    viewModel.placeCall(explicitSim = sim)
+                                } else {
+                                    callPermLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.CALL_PHONE,
+                                            Manifest.permission.READ_PHONE_STATE
+                                        )
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(30.dp),
+                            color = buttonColor,
+                            shadowElevation = 6.dp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
-                                .clickable { simMenuExpanded = true }
-                                .testTag("keypad_sim_picker"),
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                .height(60.dp)
+                                .weight(1f)
+                                .semantics {
+                                    contentDescription = "Call using SIM $simNumber (${sim.carrierName})"
+                                }
+                                .testTag("keypad_call_sim_$simNumber")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
-                                SimBadge(slotNumber = (state.selectedSim?.slotIndex ?: 0) + 1)
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = simMenuExpanded,
-                            onDismissRequest = { simMenuExpanded = false }
-                        ) {
-                            state.simAccounts.forEach { sim ->
-                                DropdownMenuItem(
-                                    text = { Text("SIM ${sim.slotIndex + 1} · ${sim.carrierName}") },
-                                    leadingIcon = {
-                                        Icon(Icons.Filled.SimCard, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        simMenuExpanded = false
-                                        viewModel.selectSim(sim)
-                                    }
+                                Icon(
+                                    imageVector = Icons.Filled.Call,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                SimNumberIcon(
+                                    slotNumber = simNumber,
+                                    iconTint = Color.White,
+                                    numberColor = buttonColor,
+                                    size = 26.dp
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                }
-
-                Surface(
-                    onClick = {
-                        if (RoleAndPermissionHelper.hasPermission(context, Manifest.permission.CALL_PHONE)) {
-                            viewModel.placeCall()
-                        } else {
-                            callPermLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.CALL_PHONE,
-                                    Manifest.permission.READ_PHONE_STATE
+                } else {
+                    Surface(
+                        onClick = {
+                            if (RoleAndPermissionHelper.hasPermission(context, Manifest.permission.CALL_PHONE)) {
+                                viewModel.placeCall()
+                            } else {
+                                callPermLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.CALL_PHONE,
+                                        Manifest.permission.READ_PHONE_STATE
+                                    )
                                 )
+                            }
+                        },
+                        shape = CircleShape,
+                        color = CallGreen,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .size(68.dp)
+                            .testTag("keypad_call_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Call,
+                                contentDescription = "Place call",
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
                             )
                         }
-                    },
-                    shape = CircleShape,
-                    color = CallGreen,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .size(68.dp)
-                        .testTag("keypad_call_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Call,
-                            contentDescription = "Place call",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
                     }
                 }
 
                 if (state.rawDigits.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Surface(
                         onClick = {
                             if (RoleAndPermissionHelper.hasPermission(context, Manifest.permission.CALL_PHONE)) {

@@ -78,6 +78,37 @@ fun SimBadge(
 }
 
 @Composable
+fun SimNumberIcon(
+    slotNumber: Int,
+    iconTint: Color,
+    numberColor: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 26.dp
+) {
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.SimCard,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.fillMaxSize()
+        )
+        Text(
+            text = slotNumber.toString(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                lineHeight = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp),
+                fontWeight = FontWeight.ExtraBold
+            ),
+            color = numberColor,
+            modifier = Modifier.padding(top = size * 0.16f)
+        )
+    }
+}
+
+@Composable
 fun WifiCallBadge(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
