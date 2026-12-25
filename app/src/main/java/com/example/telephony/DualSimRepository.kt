@@ -118,7 +118,7 @@ class DualSimRepository(private val context: Context) {
                     slotIndex = slotIndex
                 )
             }.getOrNull()
-        }
+        }.sortedBy { it.slotIndex }
         cachedAccounts = result
         cachedAtMillis = now
         return result
